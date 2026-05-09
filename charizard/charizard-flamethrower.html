@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Pokédex 3D — Hologram</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rajdhani:wght@300;400;600;700&display=swap');
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #000;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      font-family: 'Rajdhani', sans-serif;
+    }
+
+    #video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      opacity: 0.13;
+      z-index: 0;
+    }
+
+    #threeCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    #skelCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0, 255, 80, 0.012) 3px, rgba(0, 255, 80, 0.012) 4px);
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    #hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    #topBar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 16px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(180deg, rgba(0, 0, 0, .9) 0%, transparent 100%);
+    }
+
+    #dexTitle {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 12px;
+      color: #00ff50;
+      text-shadow: 0 0 14px rgba(0, 255, 80, .9), 0 0 30px rgba(0, 255, 80, .4);
+      letter-spacing: 1px;
+    }
+
+    #badge {
+      font-size: 11px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border: 1px solid rgba(0, 255, 80, .25);
+      color: rgba(0, 255, 80, .4);
+      background: rgba(0, 0, 0, .5);
+      transition: all .2s;
+    }
+
+    #badge.on {
+      color: #00ff50;
+      border-color: #00ff50;
+      box-shadow: 0 0 10px rgba(0, 255, 80, .4);
+    }
+
+    #infoPanel {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 20px 28px;
+      background: linear-gradient(0deg, rgba(0, 0, 0, .95) 0%, transparent 100%);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+
+    #pokeName {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 13px;
+      color: #00ff50;
+      text-shadow: 0 0 16px rgba(0, 255, 80, .7);
+      margin-bottom: 6px;
+      line-height: 1.7;
+    }
+
+    #pokeNumber {
+      font-size: 13px;
+      color: rgba(0, 255, 80, .35);
+      letter-spacing: 3px;
+    }
+
+    #pokeType {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 3px 14px;
+      border-radius: 2px;
+      font-size: 10px;
+      letter-spacing: 3px;
+      font-weight: 700;
+      text-transform: uppercase;
+      border: 1px solid rgba(0, 255, 80, .3);
+      color: #00ff50;
+      background: rgba(0, 255, 80, .07);
+    }
+
+    #hints {
+      text-align: right;
+    }
+
+    .hint-row {
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: rgba(255, 255, 255, .2);
+      margin-bottom: 5px;
+    }
+
+    .hint-row b {
+      color: rgba(0, 255, 80, .7);
+    }
+
+    #flash {
+      position: absolute;
+      inset: 0;
+      background: #00ff50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .08s;
+    }
+
+    #counter {
+      position: absolute;
+      top: 50%;
+      right: 20px;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cdot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(0, 255, 80, .1);
+      border: 1px solid rgba(0, 255, 80, .15);
+      transition: all .3s;
+    }
+
+    .cdot.active {
+      background: #00ff50;
+      box-shadow: 0 0 8px #00ff50, 0 0 20px rgba(0, 255, 80, .4);
+      border-color: #00ff50;
+    }
+
+    #fistBar {
+      position: absolute;
+      top: 50%;
+      left: 20px;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      opacity: 0;
+      transition: opacity .3s;
+    }
+
+    #fistBar.show {
+      opacity: 1;
+    }
+
+    #fistTrack {
+      width: 4px;
+      height: 90px;
+      background: rgba(0, 255, 80, .08);
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #fistFill {
+      width: 100%;
+      height: 0%;
+      background: linear-gradient(180deg, #00ffaa, #00ff50);
+      border-radius: 3px;
+      position: absolute;
+      bottom: 0;
+      transition: height .05s;
+    }
+
+    #fistLbl {
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: rgba(0, 255, 80, .35);
+    }
+
+    #splash {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 50;
+      transition: opacity .7s;
+    }
+
+    #splash.gone {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #splashLogo {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 22px;
+      color: #00ff50;
+      text-shadow: 0 0 30px rgba(0, 255, 80, .9), 0 0 60px rgba(0, 255, 80, .3);
+      text-align: center;
+      line-height: 1.8;
+      margin-bottom: 8px;
+    }
+
+    .ssub {
+      font-size: 12px;
+      letter-spacing: 4px;
+      color: rgba(0, 255, 80, .3);
+    }
+
+    .shint {
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: rgba(255, 255, 255, .15);
+      margin-top: 3px;
+    }
+
+    .shint span {
+      color: rgba(0, 255, 80, .6);
+    }
+
+    #startBtn {
+      margin-top: 20px;
+      padding: 12px 34px;
+      background: transparent;
+      border: 1px solid #00ff50;
+      color: #00ff50;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      pointer-events: all;
+      transition: all .2s;
+    }
+
+    #startBtn:hover {
+      background: rgba(0, 255, 80, .1);
+      box-shadow: 0 0 20px rgba(0, 255, 80, .4);
+    }
+
+    #uploadBtn {
+      margin-top: 4px;
+      padding: 8px 20px;
+      background: transparent;
+      border: 1px dashed rgba(0, 255, 80, .2);
+      color: rgba(0, 255, 80, .3);
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 12px;
+      letter-spacing: 3px;
+      cursor: pointer;
+      pointer-events: all;
+      transition: all .2s;
+    }
+
+    #uploadBtn:hover {
+      border-color: rgba(0, 255, 80, .5);
+      color: rgba(0, 255, 80, .7);
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    /* hidden canvas for image processing */
+    #procCanvas {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <video id="video" autoplay muted playsinline></video>
+  <canvas id="threeCanvas"></canvas>
+  <canvas id="skelCanvas"></canvas>
+  <canvas id="procCanvas" width="512" height="512"></canvas>
+  <div id="flash"></div>
+  <div id="hud">
+    <div id="topBar">
+      <div id="dexTitle">POKÉDEX 3D</div>
+      <div id="badge">READY</div>
+    </div>
+    <div id="infoPanel">
+      <div>
+        <div id="pokeName">CHARIZARD</div>
+        <div id="pokeNumber">#006</div>
+        <div id="pokeType">FIRE / FLYING</div>
+      </div>
+      <div id="hints">
+        <div class="hint-row"><b>Open palm + tilt</b> — rotate 360°</div>
+        <div class="hint-row"><b>Hold fist</b> — switch Pokémon</div>
+        <div class="hint-row"><b>Upload image</b> — add your own</div>
+      </div>
+    </div>
+    <div id="counter"></div>
+    <div id="fistBar">
+      <div id="fistLbl">SWITCH</div>
+      <div id="fistTrack">
+        <div id="fistFill"></div>
+      </div>
+    </div>
+  </div>
+  <div id="splash">
+    <div id="splashLogo">POKÉDEX<br>HOLOGRAM</div>
+    <div class="ssub">Hand Tracking · Wireframe AR</div>
+    <div class="shint"><span>Open palm + move</span> — rotate 360°</div>
+    <div class="shint"><span>Hold fist</span> — switch Pokémon</div>
+    <div class="shint"><span>Upload images</span> — add your own</div>
+    <button id="startBtn" onclick="boot()">Activate Hologram</button>
+    <button id="uploadBtn" onclick="document.getElementById('fileInput').click()">+ Upload Pokémon</button>
+    <input type="file" id="fileInput" accept="image/*" multiple onchange="window.loadUserImages(event)">
+  </div>
+
+  <script
+    type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js"}}</script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script type="module">
+    import * as THREE from 'three';
+
+    // ── WIREFRAME HOLOGRAM TEXTURE GENERATOR ─────────────────────────────────────
+    // Takes any image URL, draws it onto a canvas, applies Sobel edge detection,
+    // then redraws as neon green glowing wireframe lines on black — exactly like the reference image
+    function makeHologramTexture(imgSrc, wireColor) {
+      return new Promise(resolve => {
+        const SIZE = 512;
+        const pc = document.getElementById('procCanvas');
+        pc.width = SIZE; pc.height = SIZE;
+        const ctx = pc.getContext('2d');
+
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          // 1. Draw original image
+          ctx.clearRect(0, 0, SIZE, SIZE);
+          ctx.drawImage(img, 0, 0, SIZE, SIZE);
+
+          const srcData = ctx.getImageData(0, 0, SIZE, SIZE);
+          const src = srcData.data;
+
+          // 2. Convert to grayscale
+          const gray = new Float32Array(SIZE * SIZE);
+          for (let i = 0; i < SIZE * SIZE; i++) {
+            const r = src[i * 4], g = src[i * 4 + 1], b = src[i * 4 + 2], a = src[i * 4 + 3];
+            gray[i] = (r * 0.299 + g * 0.587 + b * 0.114) * (a / 255);
+          }
+
+          // 3. Sobel edge detection
+          const edges = new Float32Array(SIZE * SIZE);
+          let maxEdge = 0;
+          for (let y = 1; y < SIZE - 1; y++) {
+            for (let x = 1; x < SIZE - 1; x++) {
+              const tl = gray[(y - 1) * SIZE + (x - 1)], t = gray[(y - 1) * SIZE + x], tr = gray[(y - 1) * SIZE + (x + 1)];
+              const ml = gray[y * SIZE + (x - 1)], mr = gray[y * SIZE + (x + 1)];
+              const bl = gray[(y + 1) * SIZE + (x - 1)], bm = gray[(y + 1) * SIZE + x], br = gray[(y + 1) * SIZE + (x + 1)];
+              const gx = -tl - 2 * ml - bl + tr + 2 * mr + br;
+              const gy = -tl - 2 * t - tr + bl + 2 * bm + br;
+              const mag = Math.sqrt(gx * gx + gy * gy);
+              edges[y * SIZE + x] = mag;
+              if (mag > maxEdge) maxEdge = mag;
+            }
+          }
+
+          // 4. Paint hologram on black canvas
+          // Parse wireColor hex to rgb
+          const wc = wireColor || '#00ff50';
+          const wr = parseInt(wc.slice(1, 3), 16);
+          const wg = parseInt(wc.slice(3, 5), 16);
+          const wb = parseInt(wc.slice(5, 7), 16);
+
+          const out = ctx.createImageData(SIZE, SIZE);
+          const od = out.data;
+
+          // Black background
+          for (let i = 0; i < SIZE * SIZE; i++) {
+            od[i * 4] = 0;
+            od[i * 4 + 1] = 0;
+            od[i * 4 + 2] = 0;
+            od[i * 4 + 3] = 255;
+          }
+
+          // threshold for edges
+          const threshold = maxEdge * 0.18;
+
+          for (let i = 0; i < SIZE * SIZE; i++) {
+            const e = edges[i];
+            if (e > threshold) {
+              // normalized strength 0..1
+              const str = Math.min(1, (e - threshold) / (maxEdge * 0.5));
+              // core bright line
+              od[i * 4] = Math.floor(wr * (0.6 + 0.4 * str) + 255 * str * 0.3);
+              od[i * 4 + 1] = Math.floor(wg * (0.6 + 0.4 * str) + 255 * str * 0.3);
+              od[i * 4 + 2] = Math.floor(wb * (0.6 + 0.4 * str));
+              od[i * 4 + 3] = 255;
+            }
+          }
+
+          ctx.putImageData(out, 0, 0);
+
+          // 5. Glow pass — draw the edge image blurred on top for bloom effect
+          // Save edge data first
+          const edgeCv = document.createElement('canvas');
+          edgeCv.width = SIZE; edgeCv.height = SIZE;
+          const ec = edgeCv.getContext('2d');
+          ec.putImageData(out, 0, 0);
+
+          // Draw blurred glow layers on top (simulates the bloom from the reference image)
+          ctx.save();
+          ctx.filter = 'blur(3px)';
+          ctx.globalAlpha = 0.7;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.drawImage(edgeCv, 0, 0);
+          ctx.filter = 'blur(8px)';
+          ctx.globalAlpha = 0.4;
+          ctx.drawImage(edgeCv, 0, 0);
+          ctx.filter = 'blur(16px)';
+          ctx.globalAlpha = 0.2;
+          ctx.drawImage(edgeCv, 0, 0);
+          ctx.restore();
+
+          // Add subtle grid overlay (like the reference wireframe mesh)
+          ctx.save();
+          ctx.globalAlpha = 0.04;
+          ctx.strokeStyle = wc;
+          ctx.lineWidth = 0.5;
+          const step = SIZE / 32;
+          for (let x = 0; x <= SIZE; x += step) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, SIZE); ctx.stroke();
+          }
+          for (let y = 0; y <= SIZE; y += step) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(SIZE, y); ctx.stroke();
+          }
+          ctx.restore();
+
+          // 6. Convert to Three.js texture
+          const tex = new THREE.CanvasTexture(pc);
+          tex.minFilter = THREE.LinearFilter;
+          resolve(tex);
+        };
+        img.onerror = () => {
+          // Fallback: pure text hologram
+          ctx.fillStyle = '#000';
+          ctx.fillRect(0, 0, SIZE, SIZE);
+          ctx.strokeStyle = wireColor || '#00ff50';
+          ctx.lineWidth = 1;
+          for (let x = 0; x <= SIZE; x += 16) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, SIZE); ctx.globalAlpha = 0.06; ctx.stroke(); }
+          for (let y = 0; y <= SIZE; y += 16) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(SIZE, y); ctx.globalAlpha = 0.06; ctx.stroke(); }
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = wireColor || '#00ff50';
+          ctx.font = 'bold 44px monospace';
+          ctx.textAlign = 'center';
+          ctx.shadowColor = wireColor || '#00ff50';
+          ctx.shadowBlur = 20;
+          ctx.fillText('???', SIZE / 2, SIZE / 2);
+          const tex = new THREE.CanvasTexture(pc);
+          tex.minFilter = THREE.LinearFilter;
+          resolve(tex);
+        };
+        img.src = imgSrc;
+      });
+    }
+
+    // ── POKEMON DATA ──────────────────────────────────────────────────────────────
+    // Wire colors per type — neon variants
+    const TYPE_COLORS = {
+      'FIRE / FLYING': '#00ff50',
+      'ELECTRIC': '#00ffcc',
+      'PSYCHIC': '#cc88ff',
+      'GHOST · POISON': '#aa66ff',
+      'WATER': '#44aaff',
+      'FIGHTING · STEEL': '#00ffdd',
+    };
+    function wireColor(poke) { return TYPE_COLORS[poke.type] || '#00ff50'; }
+
+    const POKEMON = [
+      { name: 'CHARIZARD', number: '#006', type: 'FIRE / FLYING', img: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/6.png' },
+      { name: 'PIKACHU', number: '#025', type: 'ELECTRIC', img: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png' },
+      { name: 'MEWTWO', number: '#150', type: 'PSYCHIC', img: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/150.png' },
+      { name: 'GENGAR', number: '#094', type: 'GHOST · POISON', img: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/94.png' },
+      { name: 'BLASTOISE', number: '#009', type: 'WATER', img: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/9.png' },
+      { name: 'LUCARIO', number: '#448', type: 'FIGHTING · STEEL', img: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/448.png' },
+    ];
+    let userImages = [];
+    let currentIdx = 0;
+    function allPoke() { return [...POKEMON, ...userImages]; }
+
+    // ── THREE.JS ──────────────────────────────────────────────────────────────────
+    const cvs = document.getElementById('threeCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: true, alpha: true });
+    renderer.setPixelRatio(devicePixelRatio);
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setClearColor(0x000000, 0);
+
+    const scene = new THREE.Scene();
+    const cam3 = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
+    cam3.position.set(0, 0, 4.2);
+
+    window.addEventListener('resize', () => {
+      renderer.setSize(innerWidth, innerHeight);
+      cam3.aspect = innerWidth / innerHeight;
+      cam3.updateProjectionMatrix();
+    });
+
+    // Very dim ambient — the hologram is self-illuminated
+    scene.add(new THREE.AmbientLight(0x001100, 0.3));
+
+    // Green-tinted point light from front
+    const ptLight = new THREE.PointLight(0x00ff50, 1.2, 12);
+    ptLight.position.set(0, 0, 4);
+    scene.add(ptLight);
+
+    // Stars — tiny green dots
+    const sg = new THREE.BufferGeometry();
+    const sp = new Float32Array(400 * 3);
+    for (let i = 0; i < 400 * 3; i++) sp[i] = (Math.random() - .5) * 30;
+    sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0x003311, size: 0.035 })));
+
+    const group = new THREE.Group();
+    scene.add(group);
+
+    // Hologram ring — neon green
+    const ringGeo = new THREE.TorusGeometry(1.7, 0.012, 8, 100);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00ff50, transparent: true, opacity: 0.5 });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    group.add(ring);
+
+    // Second inner ring
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.3, 0.006, 8, 80),
+      new THREE.MeshBasicMaterial({ color: 0x00ffaa, transparent: true, opacity: 0.25 })
+    );
+    ring2.rotation.x = Math.PI / 3;
+    group.add(ring2);
+
+    let cardMesh = null, edgeMesh = null, glowPlane = null;
+
+    function buildCard(tex, wc) {
+      while (group.children.length > 2) group.remove(group.children[2]); // keep rings
+
+      const W = 2.6, H = 2.6, D = 0.04;
+
+      // Main plane — hologram texture on black background, self-illuminated
+      const geo = new THREE.PlaneGeometry(W, H);
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, // additive = black disappears, colors glow
+        depthWrite: false,
+      });
+      cardMesh = new THREE.Mesh(geo, mat);
+      group.add(cardMesh);
+
+      // Thin extruded edges for the 3D depth look
+      const boxGeo = new THREE.BoxGeometry(W, H, D);
+      const edgeGeo = new THREE.EdgesGeometry(boxGeo);
+      const color = new THREE.Color(wc);
+      const em = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.4 });
+      edgeMesh = new THREE.LineSegments(edgeGeo, em);
+      group.add(edgeMesh);
+
+      // Large glow plane behind — bloom effect
+      const glowGeo = new THREE.PlaneGeometry(W * 1.4, H * 1.4);
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(wc),
+        transparent: true,
+        opacity: 0.04,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      glowPlane = new THREE.Mesh(glowGeo, glowMat);
+      glowPlane.position.z = -0.1;
+      group.add(glowPlane);
+
+      // Update ring colors
+      ring.material.color = new THREE.Color(wc);
+      ring2.material.color = new THREE.Color(wc);
+      ptLight.color = new THREE.Color(wc);
+    }
+
+    async function loadPoke(idx) {
+      const list = allPoke();
+      const poke = list[idx % list.length];
+      const wc = wireColor(poke);
+
+      document.getElementById('pokeName').textContent = poke.name;
+      document.getElementById('pokeNumber').textContent = poke.number;
+      document.getElementById('pokeType').textContent = poke.type;
+
+      buildCounter();
+      const tex = await makeHologramTexture(poke.img, wc);
+      buildCard(tex, wc);
+    }
+
+    function buildCounter() {
+      const list = allPoke();
+      const ct = document.getElementById('counter');
+      ct.innerHTML = '';
+      list.forEach((_, i) => {
+        const d = document.createElement('div');
+        d.className = 'cdot' + (i === currentIdx % list.length ? ' active' : '');
+        ct.appendChild(d);
+      });
+    }
+
+    // ── SKELETON CANVAS ───────────────────────────────────────────────────────────
+    const SK = document.getElementById('skelCanvas');
+    const sctx = SK.getContext('2d');
+    function rSK() { SK.width = innerWidth; SK.height = innerHeight; }
+    rSK(); window.addEventListener('resize', rSK);
+
+    const CONN = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [5, 9], [9, 10], [10, 11], [11, 12],
+    [9, 13], [13, 14], [14, 15], [15, 16], [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]];
+
+    function drawHand(lm, col) {
+      const W = SK.width, H = SK.height;
+      const pts = lm.map(p => ({ x: (1 - p.x) * W, y: p.y * H }));
+      sctx.strokeStyle = col + '66'; sctx.lineWidth = 2;
+      CONN.forEach(([a, b]) => { sctx.beginPath(); sctx.moveTo(pts[a].x, pts[a].y); sctx.lineTo(pts[b].x, pts[b].y); sctx.stroke(); });
+      pts.forEach((p, i) => { sctx.beginPath(); sctx.arc(p.x, p.y, i ? 3 : 5, 0, Math.PI * 2); sctx.fillStyle = col + 'aa'; sctx.fill(); });
+    }
+
+    // ── HAND TRACKING ─────────────────────────────────────────────────────────────
+    function isOpen(lm) {
+      const w = lm[0]; let e = 0;
+      [[8, 6], [12, 10], [16, 14], [20, 18]].forEach(([t, p]) => {
+        if (Math.hypot(lm[t].x - w.x, lm[t].y - w.y) > Math.hypot(lm[p].x - w.x, lm[p].y - w.y)) e++;
+      });
+      return e >= 3;
+    }
+
+    let targetRotY = 0, targetRotX = 0, curRotY = 0, curRotX = 0;
+    let autoSpin = true;
+    let fistFrames = 0, lastSwitch = 0;
+    let handOn = false;
+    const FIST_NEEDED = 20;
+
+    function onResults(res) {
+      sctx.clearRect(0, 0, SK.width, SK.height);
+      handOn = false;
+      if (!res.multiHandLandmarks || !res.multiHandLandmarks.length) {
+        document.getElementById('badge').textContent = 'READY';
+        document.getElementById('badge').classList.remove('on');
+        document.getElementById('fistBar').classList.remove('show');
+        autoSpin = true; fistFrames = 0; return;
+      }
+      const lm = res.multiHandLandmarks[0];
+      const open = isOpen(lm);
+      handOn = true; autoSpin = false;
+      drawHand(lm, open ? '#00ff50' : '#00cc40');
+
+      const ids = [0, 5, 9, 13, 17];
+      const px = ids.reduce((s, i) => s + (1 - lm[i].x), 0) / ids.length;
+      const py = ids.reduce((s, i) => s + lm[i].y, 0) / ids.length;
+
+      if (open) {
+        fistFrames = 0;
+        document.getElementById('badge').textContent = 'ROTATING';
+        document.getElementById('badge').classList.add('on');
+        document.getElementById('fistBar').classList.remove('show');
+        targetRotY = (px - 0.5) * Math.PI * 3.5;
+        targetRotX = (py - 0.5) * 0.6;
+      } else {
+        document.getElementById('fistBar').classList.add('show');
+        fistFrames++;
+        const pct = Math.min(fistFrames / FIST_NEEDED, 1);
+        document.getElementById('fistFill').style.height = (pct * 100) + '%';
+        document.getElementById('badge').textContent = pct < 1 ? 'CHARGING...' : 'SWITCHING!';
+        document.getElementById('badge').classList.add('on');
+        if (fistFrames >= FIST_NEEDED) {
+          const now = Date.now();
+          if (now - lastSwitch > 900) {
+            lastSwitch = now; fistFrames = 0;
+            document.getElementById('fistFill').style.height = '0%';
+            doSwitch();
+          }
+        }
+      }
+    }
+
+    function doSwitch() {
+      const list = allPoke();
+      currentIdx = (currentIdx + 1) % list.length;
+      const fl = document.getElementById('flash');
+      fl.style.opacity = '0.4'; setTimeout(() => fl.style.opacity = '0', 120);
+      targetRotY += Math.PI * 1.5;
+      setTimeout(() => loadPoke(currentIdx), 200);
+    }
+
+    window.loadUserImages = function (ev) {
+      Array.from(ev.target.files).forEach((file, fi) => {
+        const r = new FileReader();
+        r.onload = e => {
+          const nm = file.name.replace(/\.[^.]+$/, '').toUpperCase().slice(0, 12);
+          const colors = ['#00ff50', '#00ffcc', '#cc88ff', '#44aaff', '#ff6688'];
+          userImages.push({
+            name: nm, number: '#' + String(POKEMON.length + userImages.length + 1).padStart(3, '0'),
+            type: 'CUSTOM', img: e.target.result,
+            _wc: colors[fi % colors.length]
+          });
+          if (userImages.length === 1) { currentIdx = POKEMON.length; loadPoke(currentIdx); }
+          buildCounter();
+        };
+        r.readAsDataURL(file);
+      });
+    };
+
+    // ── RENDER LOOP ───────────────────────────────────────────────────────────────
+    const t0 = performance.now();
+    function loop() {
+      requestAnimationFrame(loop);
+      const T = (performance.now() - t0) / 1000;
+      if (autoSpin) targetRotY += 0.005;
+      curRotY += (targetRotY - curRotY) * 0.07;
+      curRotX += (targetRotX - curRotX) * 0.07;
+      group.rotation.y = curRotY;
+      group.rotation.x = curRotX;
+      group.position.y = Math.sin(T * 1.1) * 0.05;
+      ring.rotation.z = T * 0.25;
+      ring2.rotation.y = T * 0.18;
+      // Hologram flicker — slight opacity pulse
+      if (cardMesh) cardMesh.material.opacity = 0.88 + Math.sin(T * 7) * 0.04 + Math.sin(T * 13) * 0.02;
+      if (glowPlane) glowPlane.material.opacity = 0.03 + Math.sin(T * 2.5) * 0.015;
+      // Point light pulse
+      ptLight.intensity = 1.0 + Math.sin(T * 3) * 0.3;
+      renderer.render(scene, cam3);
+    }
+    loop();
+
+    // ── BOOT ──────────────────────────────────────────────────────────────────────
+    async function boot() {
+      document.getElementById('startBtn').textContent = 'Loading...';
+      await loadPoke(0);
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: 'user' } });
+        document.getElementById('video').srcObject = stream;
+        await new Promise(r => document.getElementById('video').onloadedmetadata = r);
+        const hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+        hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: .72, minTrackingConfidence: .65 });
+        hands.onResults(onResults);
+        const camera = new Camera(document.getElementById('video'), {
+          onFrame: async () => { await hands.send({ image: document.getElementById('video') }); },
+          width: 1280, height: 720
+        });
+        await camera.start();
+        document.getElementById('splash').classList.add('gone');
+      } catch (e) {
+        document.getElementById('startBtn').textContent = 'Error: ' + e.message;
+      }
+    }
+
+    window.boot = boot;
+  </script>
+</body>
+
+</html>
